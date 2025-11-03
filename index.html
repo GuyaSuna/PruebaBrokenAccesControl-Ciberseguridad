@@ -1,0 +1,936 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Detecta Broken Access Control — Actividad</title>
+    <style>
+      :root {
+        --bg: #0f172a;
+        --card: #0b1220;
+        --accent: #7c3aed;
+        --muted: #94a3b8;
+        --ok: #16a34a;
+        --bad: #ef4444;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: Inter, Segoe UI, Roboto, Helvetica, Arial;
+        background: linear-gradient(180deg, #071033 0%, #09122b 100%);
+        color: #e6eef8;
+        padding: 32px;
+      }
+      .container {
+        max-width: 900px;
+        margin: 0 auto;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        margin-bottom: 20px;
+      }
+      header h1 {
+        margin: 0;
+        font-size: 20px;
+      }
+      p.lead {
+        color: var(--muted);
+        margin-top: 6px;
+      }
+      .card {
+        background: linear-gradient(
+          180deg,
+          rgba(255, 255, 255, 0.02),
+          rgba(255, 255, 255, 0.01)
+        );
+        padding: 18px;
+        border-radius: 12px;
+        box-shadow: 0 6px 18px rgba(2, 6, 23, 0.6);
+        margin-bottom: 16px;
+      }
+      .scenario {
+        display: grid;
+        grid-template-columns: 1fr 120px;
+        gap: 12px;
+        align-items: center;
+        padding: 10px;
+        border-radius: 10px;
+        border: 1px solid rgba(255, 255, 255, 0.03);
+      }
+      .scenario strong {
+        display: block;
+        margin-bottom: 6px;
+      }
+      .url {
+        font-family: monospace;
+        background: rgba(255, 255, 255, 0.02);
+        padding: 6px;
+        border-radius: 6px;
+        color: #bfe1ff;
+      }
+      .hint {
+        color: var(--muted);
+        font-size: 13px;
+        margin-top: 6px;
+      }
+      .controls {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      button {
+        background: var(--accent);
+        border: none;
+        color: white;
+        padding: 10px 14px;
+        border-radius: 10px;
+        cursor: pointer;
+        font-weight: 600;
+      }
+      button.secondary {
+        background: transparent;
+        border: 1px solid rgba(255, 255, 255, 0.06);
+      }
+      .result {
+        padding: 12px;
+        border-radius: 10px;
+        margin-top: 12px;
+        display: none;
+      }
+      .result.ok {
+        background: linear-gradient(
+          90deg,
+          rgba(16, 185, 129, 0.12),
+          rgba(16, 185, 129, 0.06)
+        );
+        border: 1px solid rgba(16, 185, 129, 0.16);
+        color: var(--ok);
+      }
+      .result.bad {
+        background: linear-gradient(
+          90deg,
+          rgba(239, 68, 68, 0.08),
+          rgba(239, 68, 68, 0.04)
+        );
+        border: 1px solid rgba(239, 68, 68, 0.12);
+        color: var(--bad);
+      }
+      .explanations {
+        margin-top: 10px;
+        font-size: 14px;
+        color: var(--muted);
+      }
+      footer {
+        margin-top: 18px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .score {
+        font-weight: 700;
+      }
+      .teacher-notes {
+        display: none;
+      } /* notas para docente en el HTML (comentadas además) */
+
+      /* Navigation styles */
+      .nav-link {
+        display: block;
+        padding: 12px 16px;
+        background: rgba(255, 255, 255, 0.02);
+        border: 1px solid rgba(255, 255, 255, 0.05);
+        border-radius: 8px;
+        color: #e6eef8;
+        text-decoration: none;
+        transition: all 0.2s;
+      }
+      .nav-link:hover {
+        background: rgba(255, 255, 255, 0.05);
+        border-color: var(--accent);
+      }
+      .nav-link.active {
+        background: rgba(124, 58, 237, 0.1);
+        border-color: var(--accent);
+      }
+
+      /* Section styles */
+      .section {
+        display: none;
+      }
+      .section.active {
+        display: block;
+      }
+
+      .user-status {
+        margin-top: 16px;
+        padding: 12px;
+        background: rgba(255, 255, 255, 0.02);
+        border-radius: 8px;
+        border: 1px solid rgba(255, 255, 255, 0.05);
+      }
+
+      .vulnerable-demo {
+        background: rgba(239, 68, 68, 0.05);
+        border: 1px solid rgba(239, 68, 68, 0.2);
+        padding: 16px;
+        border-radius: 8px;
+        margin: 16px 0;
+      }
+
+      .demo-url {
+        font-family: monospace;
+        background: rgba(0, 0, 0, 0.3);
+        padding: 8px 12px;
+        border-radius: 6px;
+        margin: 8px 0;
+        color: #fbbf24;
+        border-left: 3px solid var(--bad);
+      }
+
+      .profile-card, .file-item {
+        padding: 12px;
+        margin: 8px 0;
+        background: rgba(255, 255, 255, 0.02);
+        border-radius: 8px;
+        border: 1px solid rgba(255, 255, 255, 0.05);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      @media (max-width: 720px) {
+        .scenario {
+          grid-template-columns: 1fr;
+        }
+        .controls {
+          justify-content: flex-start;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <svg width="44" height="44" viewBox="0 0 24 24" fill="none" aria-hidden>
+          <rect x="1" y="1" width="22" height="22" rx="6" fill="#7c3aed" />
+          <path
+            d="M7 12h10M7 8h6M7 16h10"
+            stroke="white"
+            stroke-width="1.4"
+            stroke-linecap="round"
+          />
+        </svg>
+        <div>
+          <h1>Detecta Broken Access Control</h1>
+          <p class="lead">
+            Explora diferentes secciones vulnerables y aprende sobre control de acceso.
+          </p>
+        </div>
+      </header>
+
+      <!-- Navigation Menu -->
+      <div class="card">
+        <h3 style="margin-top: 0;">🚨 Secciones Vulnerables - Laboratorio de Seguridad</h3>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; margin: 16px 0;">
+          <a href="#quiz" class="nav-link active" data-section="quiz">
+            📋 Quiz Teórico
+          </a>
+          <a href="#login" class="nav-link" data-section="login">
+            🔐 Sistema de Login
+          </a>
+          <a href="#user-panel" class="nav-link" data-section="user-panel">
+            👤 Panel de Usuario
+          </a>
+          <a href="#admin-panel" class="nav-link" data-section="admin-panel">
+            ⚠️ Panel Admin (Vulnerable)
+          </a>
+          <a href="#profiles" class="nav-link" data-section="profiles">
+            🔍 Perfiles (IDOR)
+          </a>
+          <a href="#files" class="nav-link" data-section="files">
+            📁 Archivos Públicos
+          </a>
+        </div>
+        <div class="user-status">
+          <span>Usuario actual: <span id="current-user">Anónimo</span></span>
+          <span style="margin-left: 20px;">Rol: <span id="current-role">guest</span></span>
+          <button onclick="changeRole()" style="margin-left: 20px; padding: 4px 8px;">Cambiar Rol</button>
+        </div>
+      </div>
+
+      <!-- Quiz Section -->
+      <div id="quiz-section" class="section active">
+        <div class="card">
+          <div
+            style="
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+              gap: 12px;
+            "
+          >
+            <div>
+              <strong>Instrucciones rápidas</strong>
+              <div class="hint">
+                Lee cada situación y decide si hay un problema de control de
+                acceso (IDOR, endpoints expuestos, dependencia de parámetros de
+                cliente, acciones inseguras por GET, etc.).
+              </div>
+            </div>
+            <div class="controls">
+              <button id="checkBtn">Comprobar</button>
+              <button class="secondary" id="resetBtn">Reiniciar</button>
+            </div>
+          </div>
+
+        <hr
+          style="
+            margin: 12px 0;
+            border: none;
+            border-top: 1px solid rgba(255, 255, 255, 0.03);
+          "
+        />
+
+        <!-- Escenarios -->
+        <form id="quiz">
+          <!-- Scenario 1 -->
+          <label class="scenario">
+            <div>
+              <strong>1) /usuario → /admin (solo cambiando la URL)</strong>
+              <div class="url">GET /admin</div>
+              <div class="hint">
+                Una app que muestra el panel de administrador si se visita
+                `/admin`, sin verificar rol en servidor.
+              </div>
+            </div>
+            <div style="text-align: right">
+              <input type="checkbox" name="q1" id="q1" />
+              <div class="hint" style="margin-top: 8px">¿Vulnerable?</div>
+            </div>
+          </label>
+
+          <!-- Scenario 2 -->
+          <label class="scenario">
+            <div>
+              <strong>2) /perfil?id=12</strong>
+              <div class="url">GET /perfil?id=12</div>
+              <div class="hint">
+                El frontend construye la URL con `?id=` y el servidor devuelve
+                la ficha sin comprobar que el usuario actual sea el propietario.
+              </div>
+            </div>
+            <div style="text-align: right">
+              <input type="checkbox" name="q2" id="q2" />
+              <div class="hint" style="margin-top: 8px">¿Vulnerable?</div>
+            </div>
+          </label>
+
+          <!-- Scenario 3 -->
+          <label class="scenario">
+            <div>
+              <strong
+                >3) /facturas/101 (archivo público en /public/reports/)</strong
+              >
+              <div class="url">GET /public/reports/factura-101.pdf</div>
+              <div class="hint">
+                Los PDFs se guardan en `/public/reports/` y son accesibles por
+                URL directa.
+              </div>
+            </div>
+            <div style="text-align: right">
+              <input type="checkbox" name="q3" id="q3" />
+              <div class="hint" style="margin-top: 8px">¿Vulnerable?</div>
+            </div>
+          </label>
+
+          <!-- Scenario 4 -->
+          <label class="scenario">
+            <div>
+              <strong>4) /delete-user?id=5 (accion sensible por GET)</strong>
+              <div class="url">GET /delete-user?id=5</div>
+              <div class="hint">
+                La app elimina usuarios con una petición GET (por ejemplo, se
+                envía desde un enlace).
+              </div>
+            </div>
+            <div style="text-align: right">
+              <input type="checkbox" name="q4" id="q4" />
+              <div class="hint" style="margin-top: 8px">¿Vulnerable?</div>
+            </div>
+          </label>
+
+          <!-- Scenario 5 -->
+          <label class="scenario">
+            <div>
+              <strong
+                >5) /reports?owner=alice (confía en parámetro owner enviado por
+                cliente)</strong
+              >
+              <div class="url">GET /reports?owner=alice</div>
+              <div class="hint">
+                El backend filtra por el parámetro `owner` que llega desde el
+                cliente, sin verificar el usuario autenticado.
+              </div>
+            </div>
+            <div style="text-align: right">
+              <input type="checkbox" name="q5" id="q5" />
+              <div class="hint" style="margin-top: 8px">¿Vulnerable?</div>
+            </div>
+          </label>
+
+          <!-- Scenario 6 -->
+          <label class="scenario">
+            <div>
+              <strong>6) /admin.html archivo estático oculto en el menú</strong>
+              <div class="url">GET /static/admin.html</div>
+              <div class="hint">
+                El enlace no aparece en el menú pero el archivo existe en el
+                servidor y se puede acceder por URL directa.
+              </div>
+            </div>
+            <div style="text-align: right">
+              <input type="checkbox" name="q6" id="q6" />
+              <div class="hint" style="margin-top: 8px">¿Vulnerable?</div>
+            </div>
+          </label>
+
+          <!-- Scenario 7 -->
+          <label class="scenario">
+            <div>
+              <strong>7) Cookie `role=ADMIN` editable desde DevTools</strong>
+              <div class="url">Cookie: role=USER (cambiable a ADMIN)</div>
+              <div class="hint">
+                La app decide permisos solo leyendo la cookie `role`. Si el
+                cliente cambia la cookie a ADMIN, aparecen acciones de admin.
+              </div>
+            </div>
+            <div style="text-align: right">
+              <input type="checkbox" name="q7" id="q7" />
+              <div class="hint" style="margin-top: 8px">¿Vulnerable?</div>
+            </div>
+          </label>
+        </form>
+
+        <!-- Result box -->
+        <div id="resultBox" class="result"></div>
+
+        <!-- Explanations (hidden until check) -->
+        <div id="explanations" class="explanations" style="display: none">
+          <h4>Explicaciones rápidas</h4>
+          <ol>
+            <li>
+              <strong>1)</strong> Sí — Si el servidor no valida rol, cualquiera
+              puede acceder a /admin solo cambiando la URL. (Broken access
+              control)
+            </li>
+            <li>
+              <strong>2)</strong> Sí — Si no hay verificación de propietario, es
+              un IDOR: un usuario puede ver perfiles ajenos cambiando el id.
+            </li>
+            <li>
+              <strong>3)</strong> Sí — Archivos sensibles en `/public/` son
+              accesibles por URL directa; el servidor debe controlar el acceso o
+              no exponerlos públicamente.
+            </li>
+            <li>
+              <strong>4)</strong> Sí — Acciones que modifican estado no deben
+              exponerse por GET ni sin protección (CSRF + verificación de
+              permisos).
+            </li>
+            <li>
+              <strong>5)</strong> Sí — Confiar en parámetros del cliente para
+              filtrar recursos permite que un atacante obtenga datos de otros
+              cambiando el parámetro.
+            </li>
+            <li>
+              <strong>6)</strong> Sí — Archivos estáticos "ocultos" son
+              seguridad por oscuridad; si existen y no requieren control, son
+              accesibles.
+            </li>
+            <li>
+              <strong>7)</strong> Sí — Tomar decisiones de autorización solo
+              desde datos controlables por cliente (cookies, campos ocultos) es
+              inseguro. El servidor debe confiar sólo en su propio estado
+              (sesión/JWT, DB).
+            </li>
+          </ol>
+          <p style="margin-top: 8px">
+            En todos los casos,
+            <strong>la verificación debe hacerse en el servidor</strong> y
+            preferentemente por: autenticación + autorización (roles/ownership),
+            no por datos confiables del cliente.
+          </p>
+        </div>
+        </div>
+      </div>
+
+      <!-- Login Section -->
+      <div id="login-section" class="section">
+        <div class="card">
+          <h3>🔐 Sistema de Login</h3>
+          <div class="vulnerable-demo">
+            <h4>⚠️ Vulnerabilidad: Bypass de autenticación</h4>
+            <p>Este sistema permite cambiar manualmente las cookies para simular diferentes usuarios.</p>
+            <div class="demo-url">Cookie: user=guest → user=admin</div>
+          </div>
+
+          <form id="login-form">
+            <div style="margin: 16px 0;">
+              <label>Usuario:</label>
+              <input type="text" id="username" value="juan" style="margin-left: 10px; padding: 8px; background: var(--card); border: 1px solid rgba(255,255,255,0.1); color: white; border-radius: 4px;">
+            </div>
+            <div style="margin: 16px 0;">
+              <label>Contraseña:</label>
+              <input type="password" id="password" value="123" style="margin-left: 10px; padding: 8px; background: var(--card); border: 1px solid rgba(255,255,255,0.1); color: white; border-radius: 4px;">
+            </div>
+            <button type="button" onclick="login()">Iniciar Sesión</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- User Panel Section -->
+      <div id="user-panel-section" class="section">
+        <div class="card">
+          <h3>👤 Panel de Usuario</h3>
+          <div class="vulnerable-demo">
+            <h4>✅ Panel Normal de Usuario</h4>
+            <p>Acceso legítimo basado en autenticación.</p>
+            <div class="demo-url">URL: /user-panel (requiere login)</div>
+          </div>
+
+          <div id="user-content">
+            <h4>Bienvenido, <span id="panel-username">Usuario</span></h4>
+            <p>Funciones disponibles:</p>
+            <ul>
+              <li>Ver mi perfil</li>
+              <li>Cambiar contraseña</li>
+              <li>Ver mis documentos</li>
+              <li>Configuración personal</li>
+            </ul>
+            <button onclick="viewProfile()">Ver Mi Perfil</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Admin Panel Section -->
+      <div id="admin-panel-section" class="section">
+        <div class="card">
+          <h3>⚠️ Panel de Administrador (VULNERABLE)</h3>
+          <div class="vulnerable-demo">
+            <h4>🚨 Vulnerabilidad: Acceso directo sin validación</h4>
+            <p>Este panel no verifica si el usuario tiene permisos de administrador.</p>
+            <div class="demo-url">URL: /admin-panel (accesible directamente)</div>
+          </div>
+
+          <div id="admin-content">
+            <h4>Panel de Administración</h4>
+            <p><strong>⚠️ PELIGRO:</strong> Funciones administrativas expuestas sin validación:</p>
+            <ul>
+              <li>👥 Gestionar usuarios</li>
+              <li>🗑️ Eliminar cuentas</li>
+              <li>📊 Ver reportes confidenciales</li>
+              <li>⚙️ Configuración del sistema</li>
+            </ul>
+
+            <div style="margin: 16px 0;">
+              <button onclick="deleteUser()" style="background: var(--bad);">Eliminar Usuario</button>
+              <button onclick="viewReports()" style="background: var(--accent); margin-left: 8px;">Ver Reportes</button>
+            </div>
+
+            <div id="admin-actions" style="margin-top: 16px; padding: 12px; background: rgba(239, 68, 68, 0.1); border-radius: 8px;">
+              <p>🔥 <strong>PROBLEMA:</strong> Cualquier usuario puede acceder a estas funciones simplemente navegando a /admin-panel</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Profiles Section (IDOR) -->
+      <div id="profiles-section" class="section">
+        <div class="card">
+          <h3>🔍 Perfiles de Usuario (IDOR)</h3>
+          <div class="vulnerable-demo">
+            <h4>🚨 Vulnerabilidad: Insecure Direct Object Reference</h4>
+            <p>Los perfiles son accesibles cambiando el ID en la URL sin validación.</p>
+            <div class="demo-url">URL: /perfil?id=1, /perfil?id=2, /perfil?id=3...</div>
+          </div>
+
+          <div style="margin: 16px 0;">
+            <label>Ver perfil ID:</label>
+            <input type="number" id="profile-id" value="1" min="1" max="5" style="margin-left: 10px; padding: 8px; background: var(--card); border: 1px solid rgba(255,255,255,0.1); color: white; border-radius: 4px; width: 80px;">
+            <button onclick="loadProfile()" style="margin-left: 8px;">Cargar Perfil</button>
+          </div>
+
+          <div id="profile-display"></div>
+
+          <div style="margin-top: 16px;">
+            <h4>Perfiles disponibles (vulnerabilidad expuesta):</h4>
+            <div class="profile-card">
+              <span>👤 Juan Pérez (ID: 1) - Datos personales sensibles</span>
+              <button onclick="document.getElementById('profile-id').value=1; loadProfile();">Ver</button>
+            </div>
+            <div class="profile-card">
+              <span>👤 María García (ID: 2) - Información confidencial</span>
+              <button onclick="document.getElementById('profile-id').value=2; loadProfile();">Ver</button>
+            </div>
+            <div class="profile-card">
+              <span>👨‍💼 Carlos Admin (ID: 3) - Perfil de administrador</span>
+              <button onclick="document.getElementById('profile-id').value=3; loadProfile();">Ver</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Files Section -->
+      <div id="files-section" class="section">
+        <div class="card">
+          <h3>📁 Archivos Públicos</h3>
+          <div class="vulnerable-demo">
+            <h4>🚨 Vulnerabilidad: Archivos sensibles en directorio público</h4>
+            <p>Documentos confidenciales accesibles por URL directa.</p>
+            <div class="demo-url">URL: /public/reports/documento-secreto.pdf</div>
+          </div>
+
+          <h4>Directorio /public/reports/ (accesible directamente):</h4>
+
+          <div class="file-item">
+            <span>📄 reporte-publico.pdf</span>
+            <button onclick="accessFile('reporte-publico.pdf')">Descargar</button>
+          </div>
+
+          <div class="file-item" style="border-color: var(--bad);">
+            <span>🔒 nomina-confidencial.pdf <em>(debería estar protegido)</em></span>
+            <button onclick="accessFile('nomina-confidencial.pdf')" style="background: var(--bad);">Acceso Directo</button>
+          </div>
+
+          <div class="file-item" style="border-color: var(--bad);">
+            <span>🔐 backup-usuarios.sql <em>(base de datos expuesta)</em></span>
+            <button onclick="accessFile('backup-usuarios.sql')" style="background: var(--bad);">Descargar DB</button>
+          </div>
+
+          <div class="file-item" style="border-color: var(--bad);">
+            <span>⚙️ config-servidor.txt <em>(configuración sensible)</em></span>
+            <button onclick="accessFile('config-servidor.txt')" style="background: var(--bad);">Ver Config</button>
+          </div>
+
+          <div id="file-access-log" style="margin-top: 16px; padding: 12px; background: rgba(239, 68, 68, 0.1); border-radius: 8px;">
+            <h4>🔥 Accesos realizados:</h4>
+            <div id="access-log"></div>
+          </div>
+        </div>
+      </div>
+
+      <footer>
+        <div
+          style="
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+          "
+        >
+          <div>Actividad de aula — Broken Access Control (OWASP A01)</div>
+          <div>
+            Profesor:
+            <span class="score">Puntaje: <span id="score">0</span>/7</span>
+          </div>
+        </div>
+      </footer>
+
+      <!-- Notas para el docente (no visibles) -->
+      <div class="teacher-notes">
+        <!--
+        Notas del profe:
+        - Objetivo: en 20-30 minutos deben identificar y justificar.
+        - Variante: pedir que propongan la corrección (ex: middleware requireAuth/requireRole, no usar GET para DELETE, validar owner === session.user.id, mover archivos sensibles fuera de /public).
+        - Extensión práctica: entregar un pequeño servidor inseguro para explotar (solo en laboratorio).
+      --></div>
+    </div>
+
+    <script>
+      // Quiz functionality
+      const answers = {
+        q1: true,
+        q2: true,
+        q3: true,
+        q4: true,
+        q5: true,
+        q6: true,
+        q7: true,
+      };
+
+      // Global state
+      let currentUser = 'Anónimo';
+      let currentRole = 'guest';
+      let accessLog = [];
+
+      // User data simulation
+      const userData = {
+        1: { name: 'Juan Pérez', email: 'juan@email.com', phone: '555-0101', salary: '$45,000', department: 'Ventas' },
+        2: { name: 'María García', email: 'maria@email.com', phone: '555-0102', salary: '$52,000', department: 'Marketing' },
+        3: { name: 'Carlos Admin', email: 'carlos@admin.com', phone: '555-0001', salary: '$85,000', department: 'IT', role: 'Administrador' }
+      };
+
+      // Navigation functionality
+      function switchSection(sectionId) {
+        // Hide all sections
+        document.querySelectorAll('.section').forEach(section => {
+          section.classList.remove('active');
+        });
+
+        // Remove active class from all nav links
+        document.querySelectorAll('.nav-link').forEach(link => {
+          link.classList.remove('active');
+        });
+
+        // Show selected section
+        const targetSection = document.getElementById(sectionId + '-section');
+        if (targetSection) {
+          targetSection.classList.add('active');
+        }
+
+        // Add active class to corresponding nav link
+        const targetLink = document.querySelector(`[data-section="${sectionId}"]`);
+        if (targetLink) {
+          targetLink.classList.add('active');
+        }
+
+        // Update URL fragment
+        window.location.hash = sectionId;
+      }
+
+      // Initialize navigation
+      document.addEventListener('DOMContentLoaded', function() {
+        // Add click handlers to navigation links
+        document.querySelectorAll('.nav-link').forEach(link => {
+          link.addEventListener('click', function(e) {
+            e.preventDefault();
+            const section = this.getAttribute('data-section');
+            switchSection(section);
+          });
+        });
+
+        // Handle hash changes
+        window.addEventListener('hashchange', function() {
+          const hash = window.location.hash.substring(1);
+          if (hash) {
+            switchSection(hash);
+          }
+        });
+
+        // Initialize based on current hash
+        const initialHash = window.location.hash.substring(1);
+        if (initialHash) {
+          switchSection(initialHash);
+        }
+      });
+
+      // Role management
+      function changeRole() {
+        const roles = ['guest', 'user', 'admin'];
+        const currentIndex = roles.indexOf(currentRole);
+        const nextIndex = (currentIndex + 1) % roles.length;
+        currentRole = roles[nextIndex];
+
+        // Update role-specific user names
+        const roleUsers = {
+          'guest': 'Anónimo',
+          'user': 'Juan Pérez',
+          'admin': 'Carlos Admin'
+        };
+
+        currentUser = roleUsers[currentRole];
+
+        // Update UI
+        document.getElementById('current-user').textContent = currentUser;
+        document.getElementById('current-role').textContent = currentRole;
+        document.getElementById('panel-username').textContent = currentUser;
+
+        // Simulate setting a cookie (in real app, this would be done server-side)
+        document.cookie = `role=${currentRole}; path=/`;
+        document.cookie = `user=${currentUser}; path=/`;
+
+        alert(`🔄 Rol cambiado a: ${currentRole}\n🍪 Cookies actualizadas:\n- role=${currentRole}\n- user=${currentUser}\n\n⚠️ En una app real, esto sería una vulnerabilidad seria!`);
+      }
+
+      // Login functionality
+      function login() {
+        const username = document.getElementById('username').value;
+        const password = document.getElementById('password').value;
+
+        // Simulated vulnerable authentication
+        if (username && password) {
+          currentUser = username;
+          currentRole = username.toLowerCase() === 'admin' ? 'admin' : 'user';
+
+          document.getElementById('current-user').textContent = currentUser;
+          document.getElementById('current-role').textContent = currentRole;
+          document.getElementById('panel-username').textContent = currentUser;
+
+          alert(`✅ Login exitoso!\n👤 Usuario: ${currentUser}\n🔑 Rol asignado: ${currentRole}\n\n⚠️ Vulnerabilidad: El rol se determina solo por el nombre de usuario!`);
+
+          // Switch to user panel
+          switchSection('user-panel');
+        } else {
+          alert('❌ Por favor ingresa usuario y contraseña');
+        }
+      }
+
+      // Profile functionality (IDOR vulnerability)
+      function loadProfile() {
+        const profileId = document.getElementById('profile-id').value;
+        const user = userData[profileId];
+
+        if (user) {
+          const profileHtml = `
+            <div style="background: rgba(255,255,255,0.02); padding: 16px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1);">
+              <h4>👤 Perfil de ${user.name}</h4>
+              <p><strong>Email:</strong> ${user.email}</p>
+              <p><strong>Teléfono:</strong> ${user.phone}</p>
+              <p><strong>Salario:</strong> ${user.salary}</p>
+              <p><strong>Departamento:</strong> ${user.department}</p>
+              ${user.role ? `<p><strong>Rol especial:</strong> ${user.role}</p>` : ''}
+
+              <div style="margin-top: 12px; padding: 8px; background: rgba(239, 68, 68, 0.1); border-radius: 6px;">
+                <p style="margin: 0;"><strong>🔥 VULNERABILIDAD EXPLOTADA:</strong></p>
+                <p style="margin: 4px 0 0 0; font-size: 14px;">Accediste al perfil de otra persona cambiando el ID en la URL. En una app real, esto expondría datos sensibles.</p>
+              </div>
+            </div>
+          `;
+
+          document.getElementById('profile-display').innerHTML = profileHtml;
+
+          // Log the access
+          logAccess(`Perfil de ${user.name} (ID: ${profileId})`, '/perfil?id=' + profileId);
+        } else {
+          document.getElementById('profile-display').innerHTML = `
+            <div style="background: rgba(239, 68, 68, 0.1); padding: 16px; border-radius: 8px;">
+              <p>❌ Perfil no encontrado para ID: ${profileId}</p>
+            </div>
+          `;
+        }
+      }
+
+      // File access functionality
+      function accessFile(filename) {
+        const fileDescriptions = {
+          'reporte-publico.pdf': 'Documento público - acceso legítimo',
+          'nomina-confidencial.pdf': '🚨 DATOS SENSIBLES: Información salarial de todos los empleados',
+          'backup-usuarios.sql': '🚨 BASE DE DATOS: Contraseñas y datos personales expuestos',
+          'config-servidor.txt': '🚨 CONFIGURACIÓN: Claves API y credenciales del servidor'
+        };
+
+        const description = fileDescriptions[filename] || 'Archivo desconocido';
+        const isVulnerable = filename !== 'reporte-publico.pdf';
+
+        // Log the access
+        logAccess(filename, '/public/reports/' + filename, isVulnerable);
+
+        if (isVulnerable) {
+          alert(`🔥 VULNERABILIDAD EXPLOTADA!\n\n📁 Archivo: ${filename}\n📝 Contenido: ${description}\n\n⚠️ Este archivo no debería ser accesible públicamente!`);
+        } else {
+          alert(`✅ Acceso legítimo a: ${filename}`);
+        }
+      }
+
+      // Admin panel functions
+      function deleteUser() {
+        alert(`🚨 FUNCIÓN PELIGROSA EJECUTADA!\n\n🗑️ Simulating: DELETE FROM users WHERE id = X\n\n⚠️ Cualquier usuario puede ejecutar esta acción solo navegando a /admin-panel\n\nEn una app real, esto podría eliminar usuarios sin autorización!`);
+        logAccess('Función: Eliminar Usuario', '/admin-panel/delete-user', true);
+      }
+
+      function viewReports() {
+        alert(`📊 REPORTES CONFIDENCIALES ACCEDIDOS\n\n📈 Mostrando datos sensibles de la empresa\n💰 Información financiera\n👥 Datos de empleados\n\n⚠️ Sin validación de permisos de administrador!`);
+        logAccess('Función: Ver Reportes Confidenciales', '/admin-panel/reports', true);
+      }
+
+      function viewProfile() {
+        alert(`👤 Ver perfil de ${currentUser}\n\nEsta sería la funcionalidad normal y segura.`);
+      }
+
+      // Access logging
+      function logAccess(action, url, isVulnerable = false) {
+        const timestamp = new Date().toLocaleTimeString();
+        const logEntry = {
+          time: timestamp,
+          user: currentUser,
+          role: currentRole,
+          action: action,
+          url: url,
+          vulnerable: isVulnerable
+        };
+
+        accessLog.push(logEntry);
+        updateAccessLog();
+      }
+
+      function updateAccessLog() {
+        const logContainer = document.getElementById('access-log');
+        if (logContainer) {
+          const logHtml = accessLog.slice(-5).map(entry => `
+            <div style="margin: 4px 0; padding: 8px; background: ${entry.vulnerable ? 'rgba(239, 68, 68, 0.1)' : 'rgba(16, 185, 129, 0.1)'}; border-radius: 4px; font-size: 13px;">
+              <strong>${entry.time}</strong> - ${entry.user} (${entry.role}) → ${entry.action}
+              <br><code style="font-size: 11px;">${entry.url}</code>
+            </div>
+          `).join('');
+
+          logContainer.innerHTML = logHtml || '<p style="margin: 0; color: #94a3b8;">Sin accesos registrados</p>';
+        }
+      }
+
+      // Quiz functionality (preserved from original)
+      const checkBtn = document.getElementById("checkBtn");
+      const resetBtn = document.getElementById("resetBtn");
+      const resultBox = document.getElementById("resultBox");
+      const explanations = document.getElementById("explanations");
+      const scoreEl = document.getElementById("score");
+
+      if (checkBtn) {
+        checkBtn.addEventListener("click", (e) => {
+          e.preventDefault();
+          let score = 0;
+          let total = Object.keys(answers).length;
+          for (const key in answers) {
+            const cb = document.getElementById(key);
+            if (!cb) continue;
+            const user = cb.checked;
+            const correct = answers[key];
+            if (user === correct) score++;
+            // highlight right/wrong visually
+            cb.parentElement.parentElement.style.borderColor =
+              user === correct ? "rgba(16,185,129,0.2)" : "rgba(239,68,68,0.12)";
+          }
+          scoreEl.textContent = score;
+          if (score === total) {
+            resultBox.className = "result ok";
+            resultBox.textContent = `¡Perfecto! Identificaste ${score}/${total} casos vulnerables.`;
+          } else {
+            resultBox.className = "result bad";
+            resultBox.textContent = `Identificaste ${score}/${total}. Revisa las explicaciones para comprender los errores.`;
+          }
+          resultBox.style.display = "block";
+          explanations.style.display = "block";
+          // scroll to result
+          resultBox.scrollIntoView({ behavior: "smooth", block: "center" });
+        });
+      }
+
+      if (resetBtn) {
+        resetBtn.addEventListener("click", (e) => {
+          e.preventDefault();
+          document
+            .querySelectorAll("#quiz input[type=checkbox]")
+            .forEach((cb) => {
+              cb.checked = false;
+              cb.parentElement.parentElement.style.borderColor = "transparent";
+            });
+          resultBox.style.display = "none";
+          explanations.style.display = "none";
+          scoreEl.textContent = "0";
+        });
+      }
+    </script>
+  </body>
+</html>
